@@ -46,3 +46,5 @@ for (const { entry, forwarder } of replacements) {
   writeFileSync(temp, forwarder, { flag: "wx" });
   renameSync(temp, entry);
 }
+
+await import("./patch-tool-semver.mjs");
