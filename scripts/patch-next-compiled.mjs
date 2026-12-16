@@ -14,6 +14,7 @@ if (require("next/package.json").version !== "16.4.6") {
 
 const bundles = {
   "cross-spawn": "d491d28d390ba0da47cdf9b376f4adf1f1e1bec32ca2c201cbc2bfd6ea3119ce",
+  semver: "06aae39c6ddd702bd80a5e1e6bdaf954f515fe00e29293fd4484970a5c839423",
   terser: "918cc1d2fafec623ab25d4e265bbb306e6ce8bb2dd9d1b71f616f8514bc59197",
   ws: "af354cb13a11abe910cdbcb70943cb450b01b24f322026ae3f88d428d148395d",
 };
