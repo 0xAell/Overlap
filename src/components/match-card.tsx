@@ -11,6 +11,10 @@ import {
 } from "lucide-react";
 
 import {
+  composeCandidateIntro,
+  openCandidateProfile,
+} from "@/lib/miniapp-actions";
+import {
   ecosystemLabels,
   offeringLabels,
   roleLabels,
@@ -28,26 +32,24 @@ import {
 interface MatchCardProps {
   match: RankedMatch;
   featured?: boolean;
+  inMiniApp?: boolean;
 }
 
-export function MatchCard({ match, featured = false }: MatchCardProps) {
+export function MatchCard({ match, featured = false, inMiniApp }: MatchCardProps) {
   const { candidate, breakdown } = match;
   const [isPending, startTransition] = useTransition();
 
   function openProfile() {
     startTransition(async () => {
-      try {
-        const { sdk } = await import("@farcaster/miniapp-sdk");
-
-        if (candidate.fid !== null) {
-          await sdk.actions.viewProfile({ fid: candidate.fid });
-          return;
-        }
-      } catch {
-        // Fall through to the public profile URL outside the Mini App host.
-      }
-
-      window.open(`https://warpcast.com/${candidate.username}`, "_blank", "noopener,noreferrer");
+      await openCandidateProfile({
+        fid: candidate.fid,
+        username: candidate.username,
+        inMiniApp,
+        loadSdk: async () => (await import("@farcaster/miniapp-sdk")).sdk,
+        openUrl: (url) => {
+          window.open(url, "_blank", "noopener,noreferrer");
+        },
+      });
     });
   }
 
@@ -58,12 +60,18 @@ export function MatchCard({ match, featured = false }: MatchCardProps) {
         .map((reason) => `• ${reason.label}`)
         .join("\n")}`;
 
-      try {
-        const { sdk } = await import("@farcaster/miniapp-sdk");
-        await sdk.actions.composeCast({ text });
-      } catch {
-        await navigator.clipboard.writeText(text);
-      }
+      await composeCandidateIntro({
+        text,
+        inMiniApp,
+        loadSdk: async () => (await import("@farcaster/miniapp-sdk")).sdk,
+        copyText: async (value) => {
+          if (!navigator.clipboard?.writeText) {
+            throw new Error("Clipboard API unavailable");
+          }
+
+          await navigator.clipboard.writeText(value);
+        },
+      });
     });
   }
 
@@ -220,8 +228,9 @@ function AvatarBadge({
   avatar: RankedMatch["candidate"]["avatar"];
   displayName: string;
 }) {
-  const [hasImageError, setHasImageError] = useState(false);
-  const imageUrl = avatar.imageUrl && !hasImageError ? avatar.imageUrl : null;
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const imageUrl =
+    avatar.imageUrl && avatar.imageUrl !== failedImageUrl ? avatar.imageUrl : null;
 
   return (
     <div
@@ -240,7 +249,7 @@ function AvatarBadge({
           className="h-full w-full object-cover"
           loading="lazy"
           referrerPolicy="no-referrer"
-          onError={() => setHasImageError(true)}
+          onError={() => setFailedImageUrl(avatar.imageUrl ?? null)}
         />
       ) : (
         avatar.initials

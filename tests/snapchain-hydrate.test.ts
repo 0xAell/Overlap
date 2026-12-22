@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { hydrateWithSnapchain } from "../src/lib/farcaster/snapchain";
+import {
+  hydrateWithSnapchain,
+  SnapchainHttpClient,
+} from "../src/lib/farcaster/snapchain";
 import type { CandidateProfile, SnapchainLiveBundle } from "../src/lib/types";
 
 function buildCandidate(overrides: Partial<CandidateProfile> = {}): CandidateProfile {
@@ -44,6 +47,7 @@ function buildCandidate(overrides: Partial<CandidateProfile> = {}): CandidatePro
 
 describe("hydrateWithSnapchain", () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -179,5 +183,61 @@ describe("hydrateWithSnapchain", () => {
       end: "#27D7FF",
       imageUrl: "https://cdn.example.com/avatars/candidate.png",
     });
+  });
+
+  it("hydrates recent activity accurately from raw post-2021 Farcaster-epoch HTTP payloads", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-20T12:00:00.000Z"));
+
+    const toFarcasterSeconds = (iso: string) =>
+      (Date.parse(iso) - Date.UTC(2021, 0, 1, 0, 0, 0)) / 1000;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = new URL(input.toString());
+
+      if (url.pathname === "/v1/userDataByFid") {
+        return Response.json({ messages: [] });
+      }
+
+      if (url.pathname === "/v1/castsByFid") {
+        return Response.json({
+          messages: [
+            {
+              data: {
+                timestamp: toFarcasterSeconds("2026-03-20T10:00:00.000Z"),
+                castAddBody: { text: "Shipping mini apps on Base" },
+              },
+            },
+            {
+              data: {
+                timestamp: toFarcasterSeconds("2026-03-18T15:00:00.000Z"),
+                castAddBody: {
+                  text: "Replying in miniapps",
+                  parentUrl: "https://warpcast.com/~/channel/miniapps",
+                },
+              },
+            },
+            {
+              data: {
+                timestamp: toFarcasterSeconds("2026-03-01T09:00:00.000Z"),
+                castAddBody: { text: "Monthly activity check-in" },
+              },
+            },
+          ],
+        });
+      }
+
+      return Response.json({ messages: [] });
+    });
+
+    const candidate = buildCandidate();
+    const client = new SnapchainHttpClient("http://127.0.0.1:3381");
+    const hydrated = await hydrateWithSnapchain(candidate, client);
+
+    expect(hydrated.activity.castsLast7d).toBe(2);
+    expect(hydrated.activity.repliesLast7d).toBe(1);
+    expect(hydrated.activity.activeDays7d).toBe(2);
+    expect(hydrated.activity.activeDays30d).toBe(3);
+    expect(hydrated.activity.lastActiveAt).toBe("2026-03-20T10:00:00.000Z");
   });
 });
