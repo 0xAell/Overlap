@@ -79,6 +79,71 @@ describe("Snapchain normalization", () => {
     });
   });
 
+  it("preserves post-2021 Farcaster-epoch timestamps while supporting Unix seconds and milliseconds", () => {
+    const farcaster2026Seconds =
+      (Date.UTC(2026, 2, 20, 10, 0, 0) - Date.UTC(2021, 0, 1, 0, 0, 0)) / 1000;
+    const unixSeconds = Date.UTC(2026, 2, 20, 10, 0, 0) / 1000;
+    const unixMilliseconds = Date.UTC(2026, 2, 20, 10, 0, 0);
+
+    const result = normalizeCastsResponse({
+      messages: [
+        {
+          data: {
+            timestamp: farcaster2026Seconds,
+            castAddBody: { text: "Farcaster epoch number" },
+          },
+        },
+        {
+          data: {
+            timestamp: String(farcaster2026Seconds),
+            castAddBody: { text: "Farcaster epoch string" },
+          },
+        },
+        {
+          data: {
+            timestamp: unixSeconds,
+            castAddBody: { text: "Unix seconds" },
+          },
+        },
+        {
+          data: {
+            timestamp: unixMilliseconds,
+            castAddBody: { text: "Unix milliseconds" },
+          },
+        },
+      ],
+    });
+
+    expect(result.map((cast) => cast.timestamp)).toEqual([
+      "2026-03-20T10:00:00.000Z",
+      "2026-03-20T10:00:00.000Z",
+      "2026-03-20T10:00:00.000Z",
+      "2026-03-20T10:00:00.000Z",
+    ]);
+  });
+
+  it("ignores blank, negative, and non-finite cast timestamps without throwing", () => {
+    const result = normalizeCastsResponse({
+      messages: [
+        { data: { timestamp: "", castAddBody: { text: "empty" } } },
+        { data: { timestamp: "   ", castAddBody: { text: "spaces" } } },
+        { data: { timestamp: -1, castAddBody: { text: "negative number" } } },
+        { data: { timestamp: "-5", castAddBody: { text: "negative string" } } },
+        { data: { timestamp: Number.NaN, castAddBody: { text: "nan" } } },
+        { data: { timestamp: Number.POSITIVE_INFINITY, castAddBody: { text: "inf" } } },
+      ],
+    });
+
+    expect(result.map((cast) => cast.timestamp)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it("normalizes link target fids from strings or numbers", () => {
     const result = normalizeLinksResponse({
       messages: [

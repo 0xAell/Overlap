@@ -16,19 +16,19 @@ import {
 } from "lucide-react";
 
 import { MatchCard } from "@/components/match-card";
+import {
+  defaultDiscoveryProfile,
+  persistProfileIfHydrated,
+  startProfileStorageHydration,
+} from "@/lib/profile-storage";
 import { rankMatches } from "@/lib/scoring/overlap";
 import {
-  ecosystemIds,
   ecosystemLabels,
   ecosystemOptions,
-  interestIds,
   interestLabels,
-  offeringIds,
   offeringLabels,
-  roleIds,
   roleLabels,
   roleOptions,
-  seekingIds,
   seekingLabels,
 } from "@/lib/taxonomy";
 import type {
@@ -53,18 +53,6 @@ import {
   type WalletGateState,
 } from "@/lib/wallet-gate";
 import { cn, toggleInList } from "@/lib/utils";
-
-const storageKey = "overlap.onboarding-profile.v1";
-
-const defaultProfile: DiscoveryProfile = {
-  roles: [],
-  ecosystems: ["eth_mainnet"],
-  interests: [],
-  seeking: [],
-  offering: [],
-  about: "",
-  building: "",
-};
 
 const stepMeta = [
   {
@@ -137,7 +125,7 @@ interface OverlapAppProps {
 
 export function OverlapApp({ catalog }: OverlapAppProps) {
   const [step, setStep] = useState(0);
-  const [profile, setProfile] = useState<DiscoveryProfile>(defaultProfile);
+  const [profile, setProfile] = useState<DiscoveryProfile>(defaultDiscoveryProfile);
   const [showMatches, setShowMatches] = useState(false);
   const [walletGateState, setWalletGateState] = useState<WalletGateState>("checking");
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
@@ -146,6 +134,7 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
   const [isConnectingWallet, setIsConnectingWallet] = useState(false);
   const hasCalledReadyRef = useRef(false);
   const providerRef = useRef<EthereumProvider | null>(null);
+  const storageGateRef = useRef({ hydrated: false });
 
   useEffect(() => {
     if (hasCalledReadyRef.current) {
@@ -229,15 +218,17 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
 
           applyAccounts(accounts);
         } catch {
-          if (!cancelled) {
-            setWalletGateState(
-              resolveWalletGateState({
-                inMiniApp,
-                hasProvider: true,
-                accounts: [],
-              }),
-            );
+          if (cancelled) {
+            return;
           }
+
+          setWalletGateState(
+            resolveWalletGateState({
+              inMiniApp,
+              hasProvider: true,
+              accounts: [],
+            }),
+          );
         }
 
         const handleAccountsChanged = (accounts: unknown) => {
@@ -267,49 +258,23 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
   }, []);
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(storageKey);
-
-    if (!stored) {
-      return;
-    }
-
-    try {
-      const parsed = JSON.parse(stored) as Partial<DiscoveryProfile>;
-      const frameId = window.requestAnimationFrame(() => {
-        setProfile({
-          ...defaultProfile,
-          roles: sanitizeSelections(parsed.roles ?? defaultProfile.roles, roleIds, 4),
-          ecosystems: sanitizeSelections(
-            parsed.ecosystems ?? defaultProfile.ecosystems,
-            ecosystemIds,
-            5,
-          ),
-          interests: sanitizeSelections(
-            parsed.interests ?? defaultProfile.interests,
-            interestIds,
-            6,
-          ),
-          seeking: sanitizeSelections(parsed.seeking ?? defaultProfile.seeking, seekingIds, 6),
-          offering: sanitizeSelections(
-            parsed.offering ?? defaultProfile.offering,
-            offeringIds,
-            6,
-          ),
-          about: sanitizeText(parsed.about),
-          building: sanitizeText(parsed.building),
-        });
-      });
-
-      return () => {
-        window.cancelAnimationFrame(frameId);
-      };
-    } catch {
-      // Ignore malformed local storage and keep the default profile.
-    }
+    return startProfileStorageHydration({
+      env: {
+        storage: window.localStorage,
+        scheduleFrame: (callback) => window.requestAnimationFrame(callback),
+        cancelFrame: (id) => window.cancelAnimationFrame(id),
+      },
+      gate: storageGateRef.current,
+      onHydrate: setProfile,
+    });
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem(storageKey, JSON.stringify(profile));
+    persistProfileIfHydrated({
+      gate: storageGateRef.current,
+      profile,
+      storage: window.localStorage,
+    });
   }, [profile]);
 
   const resolvedDiscovery = useMemo(
@@ -358,6 +323,7 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
   const canContinue = step === 0 ? profile.roles.length > 0 : profile.ecosystems.length > 0;
 
   function toggleRole(role: Role) {
+    storageGateRef.current.hydrated = true;
     setShowMatches(false);
     setProfile((current) => ({
       ...current,
@@ -366,6 +332,7 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
   }
 
   function toggleEcosystem(ecosystem: EcosystemTag) {
+    storageGateRef.current.hydrated = true;
     setShowMatches(false);
     setProfile((current) => ({
       ...current,
@@ -602,9 +569,18 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
 
             {featuredMatch ? (
               <div className="space-y-4">
-                <MatchCard match={featuredMatch} featured />
+                <MatchCard
+                  key={featuredMatch.candidate.id}
+                  match={featuredMatch}
+                  featured
+                  inMiniApp={isMiniAppHost}
+                />
                 {supportingMatches.map((match) => (
-                  <MatchCard key={match.candidate.id} match={match} />
+                  <MatchCard
+                    key={match.candidate.id}
+                    match={match}
+                    inMiniApp={isMiniAppHost}
+                  />
                 ))}
               </div>
             ) : (
@@ -789,26 +765,6 @@ function SummaryRow({
       </p>
     </div>
   );
-}
-
-function sanitizeSelections<T extends string>(
-  value: unknown,
-  allowed: readonly T[],
-  max: number,
-) {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  const allowedSet = new Set(allowed);
-
-  return value.filter((item): item is T => {
-    return typeof item === "string" && allowedSet.has(item as T);
-  }).slice(0, max);
-}
-
-function sanitizeText(value: unknown) {
-  return typeof value === "string" ? value.trim().slice(0, 160) : "";
 }
 
 function dedupeList<T extends string>(items: readonly T[]) {

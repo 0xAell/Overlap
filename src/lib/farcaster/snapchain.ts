@@ -9,6 +9,8 @@ import type {
 import { ecosystemOptions, interestOptions } from "@/lib/taxonomy";
 
 const farcasterEpochMs = Date.UTC(2021, 0, 1, 0, 0, 0, 0);
+const unixMillisecondsThreshold = 1_000_000_000_000;
+const unixSecondsThreshold = 1_000_000_000;
 const dayMs = 24 * 60 * 60 * 1000;
 
 const interestSignals: Record<InterestTag, RegExp[]> = {
@@ -32,30 +34,49 @@ const ecosystemSignals: Record<EcosystemTag, RegExp[]> = {
   hyperliquid: [/\bhyperliquid\b/i, /\bhype\b/i],
 };
 
-function normalizeTimestamp(value: unknown) {
+function toIsoTimestamp(timestampMs: number) {
+  if (!Number.isFinite(timestampMs)) {
+    return undefined;
+  }
+
+  const date = new Date(timestampMs);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+function normalizeTimestamp(value: unknown): string | undefined {
   if (typeof value === "number") {
-    if (value > 1_000_000_000_000) {
-      return new Date(value).toISOString();
+    if (!Number.isFinite(value) || value < 0) {
+      return undefined;
     }
 
-    if (value > 10_000_000) {
-      return new Date(value * 1000).toISOString();
+    if (value >= unixMillisecondsThreshold) {
+      return toIsoTimestamp(value);
     }
 
-    return new Date(farcasterEpochMs + value * 1000).toISOString();
+    if (value >= unixSecondsThreshold) {
+      return toIsoTimestamp(value * 1000);
+    }
+
+    return toIsoTimestamp(farcasterEpochMs + value * 1000);
   }
 
   if (typeof value === "string") {
-    const parsed = Number(value);
+    const trimmed = value.trim();
+
+    if (!trimmed) {
+      return undefined;
+    }
+
+    const parsed = Number(trimmed);
 
     if (!Number.isNaN(parsed)) {
       return normalizeTimestamp(parsed);
     }
 
-    const isoParsed = Date.parse(value);
+    const isoParsed = Date.parse(trimmed);
 
     if (!Number.isNaN(isoParsed)) {
-      return new Date(isoParsed).toISOString();
+      return toIsoTimestamp(isoParsed);
     }
   }
 
