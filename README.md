@@ -70,6 +70,8 @@ Notes:
 
 ## Validation
 
+[Jillclimb replay · Match ranking](tools/jillclimb/README.md)
+
 ```bash
 npm run lint
 npm run test
