@@ -4,6 +4,15 @@ Who might give you useful feedback on a project? Overlap is a Farcaster Mini App
 
 In [one test](tests/overlap-score.test.ts), a builder with a Neynar score of 0.62 ranks ahead of a trader with 0.98. The builder shares the viewer’s interests and offers to brainstorm. The viewer is looking for feedback.
 
+## What changes when you switch roles?
+
+Here are the first matches from two runs with the sample profiles. Both use Ethereum and Base. On the left I picked **Builder**. On the right I picked **Creator**.
+
+<p align="center">
+  <img src="docs/builder.png" width="48%" alt="Builder match. The viewer wants feedback and the match is open to brainstorming. They share interests in AI and Mini Apps.">
+  <img src="docs/creator.png" width="48%" alt="Creator match. The viewer wants help with distribution and the match offers it. They share interests in content and memes.">
+</p>
+
 ## Try a match
 
 Use Node.js 22.11 or newer. No API credentials are needed for the browser preview.
@@ -13,7 +22,7 @@ npm ci
 npm run dev
 ```
 
-Open [the preview](http://127.0.0.1:3000/). Choose **Builder**, select **Continue**, then pick **Base** and **See matches**. Read the reasons on the first card. Try a different role and compare the order.
+Open [the preview](http://127.0.0.1:3000/). Choose **Builder**, select **Continue**, then add **Base** alongside **ETH** and choose **See matches**. Read the first card. Select **Edit profile** and **Back**, switch from **Builder** to **Creator** and compare the reasons.
 
 The browser preview skips the wallet step. The embedded Farcaster experience requires a wallet connection. Both start with [a fixed set of candidates](src/lib/seed-data.ts) and fill in interests and collaboration preferences from defaults.
 

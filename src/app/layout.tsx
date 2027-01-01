@@ -45,11 +45,13 @@ const legacyFrameEmbed = {
   },
 };
 
+const description =
+  "Try matching with sample Farcaster profiles. Compare roles and interests, then see why each person came up.";
+
 export const metadata: Metadata = {
   metadataBase: appUrl,
   title: "Overlap",
-  description:
-    "Overlap helps Farcaster users discover active people they genuinely match with using self-selected roles, tags, directional collaboration intent, live activity, graph context, and bounded trust signals.",
+  description,
   applicationName: "Overlap",
   keywords: [
     "Farcaster",
@@ -65,8 +67,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Overlap",
-    description:
-      "Discover active people you genuinely overlap with on Farcaster.",
+    description,
     images: [
       {
         url: "/overlap-card.svg",
@@ -79,8 +80,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Overlap",
-    description:
-      "Collaborator discovery for Farcaster, ranked by real overlap instead of raw clout.",
+    description,
     images: ["/overlap-card.svg"],
   },
   other: {

@@ -71,13 +71,13 @@ const stepMeta = [
     step: "Step 1 of 2",
     lead: "What's your",
     accent: "role?",
-    copy: "Select one or more roles. This is the main signal Overlap uses to frame discovery.",
+    copy: "Pick what you do. You can choose more than one role.",
   },
   {
     step: "Step 2 of 2",
-    lead: "What's your",
-    accent: "home?",
-    copy: "Select blockchains you call home.",
+    lead: "Which chains",
+    accent: "do you use?",
+    copy: "Choose the networks you use or want to build on.",
   },
 ] as const;
 
@@ -146,6 +146,13 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
   const [isConnectingWallet, setIsConnectingWallet] = useState(false);
   const hasCalledReadyRef = useRef(false);
   const providerRef = useRef<EthereumProvider | null>(null);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (!stepHeading.current) return;
+    window.scrollTo(0, 0);
+    stepHeading.current.focus({ preventScroll: true });
+  }, [step, showMatches]);
 
   useEffect(() => {
     if (hasCalledReadyRef.current) {
@@ -439,8 +446,7 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
               </span>
             </h1>
             <p className="mt-3 max-w-sm text-base leading-relaxed text-on-surface-variant">
-              Looking for an already connected Farcaster wallet so returning users can
-              skip the connect step.
+              Looking for a wallet already connected to Farcaster.
             </p>
           </section>
         </main>
@@ -460,8 +466,7 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
               </span>
             </h1>
             <p className="text-base leading-relaxed text-on-surface-variant">
-              Overlap uses your connected Farcaster wallet to anchor the profile flow to
-              a real account before onboarding starts.
+              Use your Farcaster wallet to open Overlap in the Mini App.
             </p>
           </section>
 
@@ -471,18 +476,17 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
                 <Wallet className="h-6 w-6" strokeWidth={2.2} />
               </div>
               <div>
-                <h2 className="text-base font-bold text-on-surface">Wallet required</h2>
+                <h2 className="text-base font-bold text-on-surface">How matching works</h2>
                 <p className="mt-2 text-sm leading-6 text-on-surface-variant">
-                  Once your wallet is connected, Overlap can drop you straight into a real
-                  match feed instead of a dead-end setup screen.
+                  The prototype compares your choices with a small collection of profiles.
                 </p>
               </div>
             </div>
 
             <div className="mt-5 space-y-3 text-sm leading-6 text-on-surface-variant">
-              <InfoRow copy="Resolve your Farcaster account without a fake placeholder profile." />
-              <InfoRow copy="Use your role + chain picks to generate a first-pass overlap feed immediately." />
-              <InfoRow copy="Keep future discovery tied to the same connected identity." />
+              <InfoRow copy="Choose your roles and the chains you use." />
+              <InfoRow copy="Check which interests the app suggests for you." />
+              <InfoRow copy="See what you share with each person and what you could offer one another." />
             </div>
 
             {walletError ? (
@@ -525,9 +529,6 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
                 </>
               )}
             </button>
-            <p className="mt-6 text-center text-[10px] font-medium tracking-tighter text-on-surface-variant/50 uppercase">
-              Privacy encrypted by Farcaster Protocol
-            </p>
           </footer>
         </main>
       </AppShell>
@@ -539,15 +540,18 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
       <AppShell stepLabel="Matches">
         <main className="mx-auto flex min-h-screen max-w-md flex-col px-6 pt-24 pb-16">
           <section className="mb-8">
-            <h1 className="mb-3 text-4xl leading-tight font-extrabold tracking-tight text-on-surface">
-              Your overlap{" "}
+            <h1
+              ref={stepHeading}
+              tabIndex={-1}
+              className="mb-3 text-4xl leading-tight font-extrabold tracking-tight text-on-surface"
+            >
+              Your{" "}
               <span className="bg-gradient-to-br from-primary to-secondary bg-clip-text text-transparent">
-                feed
+                matches
               </span>
             </h1>
             <p className="text-base leading-relaxed text-on-surface-variant">
-              This first pass uses your role + chain picks, then fills in interest and
-              collaboration defaults so the app can rank real people immediately.
+              Each card explains why someone might be a good fit for your project.
             </p>
             {walletAddress ? (
               <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/8 bg-white/4 px-3 py-1.5 text-[11px] font-semibold tracking-[0.22em] text-on-surface-variant uppercase">
@@ -561,11 +565,11 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
           <section className="glass-card rounded-[28px] p-5">
             <div className="mb-5 flex items-center gap-2">
               <span className="h-6 w-1.5 rounded-full bg-[#7F32E3]" />
-              <h2 className="text-base font-bold text-on-surface">Profile driving this feed</h2>
+              <h2 className="text-base font-bold text-on-surface">Your matching profile</h2>
             </div>
             <p className="mb-5 text-sm leading-6 text-on-surface-variant">
-              Keep the flow lightweight now. Deeper onboarding can come later once the
-              ranked feed feels obviously useful.
+              You chose the roles and chains. Overlap used them to suggest interests
+              and ways you might work together.
             </p>
             <SummaryRow label="Roles" values={selectedRoleLabels} fallback="Select at least one role." />
             <SummaryRow
@@ -576,17 +580,17 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
             <SummaryRow
               label="Interests"
               values={selectedInterestLabels}
-              fallback="No interest signals yet."
+              fallback="No interests selected."
             />
             <SummaryRow
               label="Seeking"
               values={selectedSeekingLabels}
-              fallback="No collaboration intent yet."
+              fallback="No requests yet."
             />
             <SummaryRow
               label="Offering"
               values={selectedOfferingLabels}
-              fallback="No offering signals yet."
+              fallback="No offers yet."
             />
           </section>
 
@@ -595,7 +599,7 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
               <div>
                 <h2 className="text-sm font-bold text-on-surface">Top matches</h2>
                 <p className="mt-1 text-sm text-on-surface-variant">
-                  {rankedMatches.length} ranked people ready to review.
+                  {rankedMatches.length === 1 ? "1 profile" : `${rankedMatches.length} profiles`} from this sample.
                 </p>
               </div>
             </div>
@@ -609,7 +613,7 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
               </div>
             ) : (
               <div className="glass-card rounded-[28px] p-5 text-sm leading-6 text-on-surface-variant">
-                No matches yet. Edit the profile and widen the role or chain selection.
+                No matches yet. Try another role or chain.
               </div>
             )}
           </section>
@@ -632,7 +636,11 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
     <AppShell stepLabel={stepMeta[step].step}>
       <main className="mx-auto flex min-h-screen max-w-md flex-col px-6 pt-24 pb-32">
         <section className="mb-10">
-          <h1 className="mb-3 text-4xl leading-tight font-extrabold tracking-tight text-on-surface">
+          <h1
+            ref={stepHeading}
+            tabIndex={-1}
+            className="mb-3 text-4xl leading-tight font-extrabold tracking-tight text-on-surface"
+          >
             {stepMeta[step].lead}{" "}
             <span className="bg-gradient-to-br from-primary to-secondary bg-clip-text text-transparent">
               {stepMeta[step].accent}
@@ -676,9 +684,9 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
               <h2 className="text-base font-bold text-on-surface">What happens next</h2>
             </div>
             <div className="space-y-3 text-sm leading-6 text-on-surface-variant">
-              <InfoRow copy="Keep onboarding to the two strongest signals: role and chain." />
-              <InfoRow copy="Infer enough intent to unlock the ranked feed immediately." />
-              <InfoRow copy="Use the live match screen to decide what deeper onboarding should exist later." />
+              <InfoRow copy="Overlap uses your choices to suggest interests." />
+              <InfoRow copy="It compares what you need with what each person offers." />
+              <InfoRow copy="Change a selection to see who moves up the list." />
             </div>
           </section>
         </div>
@@ -707,9 +715,6 @@ export function OverlapApp({ catalog }: OverlapAppProps) {
             {step === stepMeta.length - 1 ? "See matches" : "Continue"}
             <ArrowRight className="h-5 w-5" />
           </button>
-          <p className="mt-6 text-center text-[10px] font-medium tracking-tighter text-on-surface-variant/50 uppercase">
-            Privacy encrypted by Farcaster Protocol
-          </p>
         </footer>
       </main>
     </AppShell>
@@ -763,9 +768,7 @@ function PreviewModeBanner({ className }: { className?: string }) {
         className,
       )}
     >
-      Preview mode skips the wallet gate outside Farcaster so you can test the
-      onboarding and ranking flow in a normal browser. Open Overlap inside
-      Farcaster for a real wallet connection and native Mini App actions.
+      Preview mode uses sample profiles. You can try matching without a wallet.
     </div>
   );
 }
@@ -900,10 +903,7 @@ function RoleSelectionSection({
         <span className="h-6 w-1.5 rounded-full bg-[#7F32E3]" />
         <h2 className="text-sm font-bold text-on-surface">Main roles</h2>
       </div>
-      <p className="mb-6 text-sm leading-relaxed text-on-surface-variant">
-        Choose multiple if needed. These four roles are the main lens Overlap uses.
-      </p>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="mt-4 grid grid-cols-2 gap-4">
         {options.map((option) => {
           const isSelected = selected.includes(option.id);
           const Icon = roleIcons[option.id];
@@ -913,6 +913,7 @@ function RoleSelectionSection({
             <button
               key={option.id}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onToggle(option.id)}
               className="glass-card rounded-[24px] border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110"
               style={{
@@ -983,6 +984,7 @@ function SelectionSection<T extends string>({
             <button
               key={option.id}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onToggle(option.id)}
               className="flex items-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-semibold transition-all duration-200 hover:brightness-110"
               style={buildTokenStyle(colors[option.id], isSelected)}
